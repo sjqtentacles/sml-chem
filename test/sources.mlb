@@ -1,0 +1,13 @@
+(* Test executable basis: the chem library (which pulls in the vendored
+   sml-matrix structure) plus the harness, helpers, and per-feature suites. *)
+$(SML_LIB)/basis/basis.mlb
+
+../src/chem.mlb
+
+harness.sml
+support.sml
+test_table.sml
+test_formula.sml
+test_balance.sml
+entry.sml
+main.sml
