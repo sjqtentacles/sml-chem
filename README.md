@@ -1,5 +1,7 @@
 # sml-chem
 
+[![CI](https://github.com/sjqtentacles/sml-chem/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-chem/actions/workflows/ci.yml)
+
 A chemistry toolkit in pure Standard ML — a curated periodic table, a
 chemical-formula parser (with nested parentheses), molar-mass computation, and
 stoichiometric **equation balancing** via the integer null space of the
