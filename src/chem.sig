@@ -35,11 +35,13 @@ sig
   (* Parse a chemical formula into an element -> count association list, in
      first-appearance order, with repeated/parenthesised groups merged.
        parseFormula "Fe2(SO4)3"  =>  [("Fe",2),("S",3),("O",12)]
-     Raises `Parse` on malformed input, `Unknown` on an untabulated element. *)
+     Raises `Parse` on malformed input (including an empty group "()", a count
+     of 0, and any count, multiplied out and merged, above 10^9), `Unknown` on
+     an untabulated element. *)
   val parseFormula : string -> (string * int) list
   (* Count of one element within a formula (0 if absent). *)
   val countOf      : string -> string -> int
-  (* Total atom count across all elements. *)
+  (* Total atom count across all elements; raises `Parse` above 10^9. *)
   val atomCount    : string -> int
   (* Molar mass (g/mol) = Σ count · standard-atomic-weight. *)
   val molarMass    : string -> real
@@ -52,7 +54,9 @@ sig
   type equation = { reactants : string list, products : string list }
 
   (* Parse "H2 + O2 = H2O" into reactant / product formula lists. Accepts
-     '=', "->", or "=>" as the yields separator and '+' between species. *)
+     '=', "->", or "=>" as the yields separator (exactly one) and '+' between species.
+     Whitespace around a species is dropped. Raises `Parse` if a side or a
+     species is empty; the species themselves are not checked here. *)
   val parseEquation : string -> equation
 
   (* The element-conservation matrix as a list of rows (one per element, in
@@ -64,7 +68,8 @@ sig
   (* Balance an equation, returning the smallest positive integer coefficients
      in reactant-then-product order (matching `parseEquation`'s lists).
        balance "H2 + O2 = H2O"  =>  [2,1,2]
-     Raises `Balance` if the equation has no positive integer balance. *)
+     Raises `Balance` if the equation has no positive integer balance, or one
+     with a coefficient above 10^9. *)
   val balance       : string -> int list
 
   (* Render a balanced equation as a string, e.g.

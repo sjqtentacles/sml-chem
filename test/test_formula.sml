@@ -42,6 +42,42 @@ struct
       val () = Harness.checkRaises "lowercase start raises"
                  (fn () => C.parseFormula "h2o")
 
+      fun raisesParse name f =
+        Harness.checkBool name
+          (true, (ignore (f ()); false) handle C.Parse _ => true | _ => false)
+      val () = raisesParse "empty group" (fn () => C.parseFormula "()")
+      val () = raisesParse "empty group after an element"
+                 (fn () => C.parseFormula "H2()")
+      val () = raisesParse "nested empty group" (fn () => C.parseFormula "(())3")
+      val () = raisesParse "zero count" (fn () => C.parseFormula "H0")
+      val () = raisesParse "zero count, two digits" (fn () => C.parseFormula "H00")
+      val () = raisesParse "zero group count" (fn () => C.parseFormula "(OH)0")
+      val () = raisesParse "molar mass of a zero count" (fn () => C.molarMass "H0")
+      val () = Harness.checkString "leading zero still accepted" ("H2 O10",
+                 C.renderCounts (C.parseFormula "H02O10"))
+
+      val () = Harness.section "parse: count limit (10^9)"
+      val () = Harness.checkInt "10^9 accepted"
+                 (1000000000, C.countOf "H" "H1000000000")
+      val () = raisesParse "10^9 + 1" (fn () => C.parseFormula "H1000000001")
+      val () = raisesParse "2^31" (fn () => C.parseFormula "H2147483648")
+      val () = raisesParse "30 digits"
+                 (fn () => C.parseFormula "H100000000000000000000000000000")
+      val () = Harness.checkInt "group product 10^9 accepted"
+                 (1000000000, C.countOf "H" "(H50000)20000")
+      val () = raisesParse "group product too large"
+                 (fn () => C.parseFormula "(H50000)50000")
+      val () = raisesParse "group product just too large"
+                 (fn () => C.parseFormula "(H50000)20001")
+      val () = Harness.checkInt "merged count 10^9 accepted"
+                 (1000000000, C.countOf "H" "H999999999OH")
+      val () = raisesParse "merged count too large"
+                 (fn () => C.parseFormula "H1000000000OH")
+      val () = Harness.checkInt "atom count 10^9 accepted"
+                 (1000000000, C.atomCount "H999999999O")
+      val () = raisesParse "atom count too large"
+                 (fn () => C.atomCount "H1000000000O1000000000")
+
       val () = Harness.section "molar mass (pinned table)"
       val () = checkApprox "H2O = 2H + O"
                  (2.0 * 1.008 + 15.999, C.molarMass "H2O")

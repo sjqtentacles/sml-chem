@@ -58,6 +58,24 @@ struct
       val () = Harness.section "balance errors"
       val () = Harness.checkRaises "no '=' raises"
                  (fn () => C.balance "H2 + O2")
+      fun raisesParse name f =
+        Harness.checkBool name
+          (true, (ignore (f ()); false) handle C.Parse _ => true | _ => false)
+      val () = List.app
+                 (fn e => raisesParse ("rejects \"" ^ e ^ "\"")
+                            (fn () => C.parseEquation e))
+                 [ "H2 == O2", "H2 + O2 = H2O =", "= H2 + O2 = H2O"
+                 , "H2 => = O2", "H2 ++ O2 = H2O", "H2 + + O2 = H2O"
+                 , "+ H2 + O2 = H2O", "H2 + O2 + = H2O", "H2 + O2 = H2O +"
+                 , "= H2O", "H2 + O2 =", " = ", "+ = +", "" ]
+      val () = Harness.checkIntList "no spaces around separators"
+                 ([2, 1, 2], C.balance "H2+O2=>H2O")
+      val () = raisesParse "conservation matrix of empty groups"
+                 (fn () => C.conservationMatrix "() = ()")
+      val () = Harness.checkBool "coefficients past the limit raise Balance"
+                 (true, (ignore (C.balance
+                          "H1000000000 + O999999999 = H999999999O1000000000"); false)
+                        handle C.Balance _ => true | _ => false)
     in
       ()
     end
