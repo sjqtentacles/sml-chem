@@ -13,7 +13,7 @@ byte-identically under both [MLton](http://mlton.org/) and
 
 ## Status
 
-- 56 assertions, green on MLton and Poly/ML.
+- 92 assertions, green on MLton and Poly/ML.
 - Basis-library + vendored `sml-matrix` only; deterministic across compilers.
 - Balancing is solved **exactly over the rationals** (arbitrary-precision
   `IntInf`), so the coefficients returned are always the smallest positive
@@ -101,9 +101,11 @@ val renderBalanced     : string -> string
   `O 15.999` give `H2O = 18.015`, `CO2 = 44.009`, `C6H12O6 = 180.156`.
 - `parseFormula` returns counts in **first-appearance** order, merging repeated
   and parenthesised groups: `Fe2(SO4)3 -> [("Fe",2),("S",3),("O",12)]`.
+  Counts run from 1 to 10^9 (`H0`, `()` and larger counts raise `Parse`).
   `renderCounts` always shows the count (so `"Fe2 S3 O12"`, `"H2 O1"`).
 - `parseEquation` accepts `=`, `->`, or `=>` as the yields arrow and `+`
-  between species; whitespace is ignored.
+  between species; whitespace around a species is ignored, but not inside one
+  (`H2 O`). A repeated or dangling `=` or `+` raises `Parse`.
 - `balance` builds the element-conservation matrix (rows = elements, columns =
   species with product counts negated), finds its one-dimensional null space by
   exact rational Gaussian elimination, and scales to the **smallest positive

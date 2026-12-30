@@ -83,7 +83,11 @@ struct
        formula := group+
        group   := ( element | '(' formula ')' ) count?
        element := upper lower*
-       count   := digit+   (absent => 1)
+       count   := digit+   (absent => 1; at least 1)
+
+     A count, also after multiplying out groups and merging duplicates, may
+     be at most `maxCount`. That keeps every sum and product below within a
+     32-bit int, so both compilers accept the same formulas.
 
      We parse into a flat list of (symbol, count) in appearance order, then
      merge duplicates while preserving first-appearance order. *)
@@ -92,12 +96,23 @@ struct
   fun isLower c = Char.isLower c
   fun isDigit c = Char.isDigit c
 
+  val maxCount = 1000000000
+
+  fun tooLarge () =
+    raise Parse ("count larger than " ^ Int.toString maxCount)
+
+  (* Sum and product of counts in [0, maxCount]. *)
+  fun addCount (a, b) =
+    if a > maxCount - b then tooLarge () else a + b
+  fun mulCount (a, b) =
+    if b > 0 andalso a > maxCount div b then tooLarge () else a * b
+
   (* Merge (symbol, count) pairs, summing counts, keeping first-seen order. *)
   fun merge pairs =
     let
       fun add ([], s, n) = [(s, n)]
         | add ((s', n') :: rest, s, n) =
-            if s' = s then (s', n' + n) :: rest
+            if s' = s then (s', addCount (n', n)) :: rest
             else (s', n') :: add (rest, s, n)
     in
       List.foldl (fn ((s, n), acc) => add (acc, s, n)) [] pairs
@@ -110,12 +125,14 @@ struct
       val arr = Vector.fromList cs
       fun at i = Vector.sub (arr, i)
 
-      (* read an integer starting at i (>= 0 digits); default 1. *)
+      (* read a count starting at i (>= 0 digits); default 1. *)
       fun readCount i =
         let
           fun loop (j, acc, seen) =
             if j < n andalso isDigit (at j)
-            then loop (j + 1, acc * 10 + (Char.ord (at j) - Char.ord #"0"), true)
+            then loop (j + 1, addCount (mulCount (acc, 10),
+                                        Char.ord (at j) - Char.ord #"0"), true)
+            else if seen andalso acc = 0 then raise Parse "count of zero"
             else (if seen then acc else 1, j)
         in
           loop (i, 0, false)
@@ -147,8 +164,9 @@ struct
                 val j2 =
                   if j < n andalso at j = #")" then j + 1
                   else raise Parse "unbalanced parenthesis"
+                val () = if null inner then raise Parse "empty group" else ()
                 val (mult, k) = readCount j2
-                val scaled = List.map (fn (s, c) => (s, c * mult)) inner
+                val scaled = List.map (fn (s, c) => (s, mulCount (c, mult))) inner
               in
                 parseSeq k (List.revAppend (scaled, acc))
               end
@@ -179,7 +197,7 @@ struct
     | NONE        => 0
 
   fun atomCount formula =
-    List.foldl (fn ((_, c), acc) => acc + c) 0 (parseFormula formula)
+    List.foldl (fn ((_, c), acc) => addCount (acc, c)) 0 (parseFormula formula)
 
   fun molarMass formula =
     List.foldl (fn ((s, c), acc) => acc + real c * weightOf s) 0.0
@@ -204,15 +222,19 @@ struct
       String.implode cs
     end
 
-  (* split a string on a single-character delimiter *)
+  (* split a string on a single-character delimiter, keeping empty fields *)
   fun splitOn delim s =
-    String.tokens (fn c => c = delim) s
+    String.fields (fn c => c = delim) s
 
   fun parseSide s =
     let
       val parts = List.map trim (splitOn #"+" s)
     in
-      List.filter (fn p => p <> "") parts
+      if parts = [""]
+      then raise Parse "equation needs reactants and products"
+      else if List.exists (fn p => p = "") parts
+      then raise Parse "missing species next to '+'"
+      else parts
     end
 
   (* find the index of the yields separator: "=", "->" or "=>". *)
@@ -234,14 +256,7 @@ struct
     in
       case sides of
         [lhs, rhs] =>
-          let
-            val rs = parseSide lhs
-            val ps = parseSide rhs
-          in
-            if null rs orelse null ps
-            then raise Parse "equation needs reactants and products"
-            else { reactants = rs, products = ps }
-          end
+          { reactants = parseSide lhs, products = parseSide rhs }
       | _ => raise Parse "equation must contain exactly one '=' (or '->')"
     end
 
@@ -398,7 +413,10 @@ struct
               | NONE   => 1
             val signed = List.map (fn v => v * firstSign) reduced
           in
-            SOME (List.map IntInf.toInt signed)
+            if List.exists (fn v => IntInf.abs v > IntInf.fromInt maxCount) signed
+            then raise Balance ("coefficient larger than "
+                                ^ Int.toString maxCount)
+            else SOME (List.map IntInf.toInt signed)
           end
       | _ => NONE
     end
